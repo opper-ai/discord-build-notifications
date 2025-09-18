@@ -1,0 +1,142 @@
+name: 'Discord Build Notifications'
+description: 'Send build status notifications to Discord webhook with rich embeds'
+author: 'Opper'
+
+inputs:
+  webhook-url:
+    description: 'Discord webhook URL for notifications'
+    required: false
+  status:
+    description: 'Build status (started, success, failure)'
+    required: true
+  service:
+    description: 'Service name (frontend, backend, etc.)'
+    required: true
+  commit-sha:
+    description: 'Git commit SHA'
+    required: false
+    default: ${{ github.sha }}
+  error-details:
+    description: 'Error details for failed builds'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Send build notification
+      shell: bash
+      env:
+        WEBHOOK_URL: ${{ inputs.webhook-url }}
+        STATUS: ${{ inputs.status }}
+        SERVICE: ${{ inputs.service }}
+        COMMIT_SHA: ${{ inputs.commit-sha }}
+        ERROR_DETAILS: ${{ inputs.error-details }}
+      run: |
+        set -e
+
+        if [ -z "$WEBHOOK_URL" ]; then
+            echo "No webhook URL provided, skipping notification"
+            exit 0
+        fi
+
+        if [ -z "$STATUS" ] || [ -z "$SERVICE" ] || [ -z "$COMMIT_SHA" ]; then
+            echo "Missing required inputs"
+            exit 1
+        fi
+
+        # Get commit info
+        COMMIT_MESSAGE=$(git log --format='%s' -n 1 "$COMMIT_SHA" 2>/dev/null || echo "Unknown commit")
+        COMMIT_AUTHOR=$(git log --format='%an' -n 1 "$COMMIT_SHA" 2>/dev/null || echo "Unknown author")
+        COMMIT_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${COMMIT_SHA}"
+        WORKFLOW_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+        # Set colors and emojis based on status
+        case "$STATUS" in
+            "success")
+                COLOR="3066993"  # Green
+                EMOJI="✅"
+                TITLE="Build Successful"
+                ;;
+            "failure")
+                COLOR="15158332"  # Red
+                EMOJI="❌"
+                TITLE="Build Failed"
+                ;;
+            "started")
+                COLOR="16776960"  # Yellow
+                EMOJI="🚀"
+                TITLE="Build Started"
+                ;;
+            *)
+                COLOR="10181046"  # Gray
+                EMOJI="ℹ️"
+                TITLE="Build Update"
+                ;;
+        esac
+
+        # Build the Discord embed
+        DISCORD_PAYLOAD=$(cat <<EOF
+        {
+            "embeds": [
+                {
+                    "title": "$EMOJI $TITLE - $SERVICE",
+                    "color": $COLOR,
+                    "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)",
+                    "fields": [
+                        {
+                            "name": "Service",
+                            "value": "$SERVICE",
+                            "inline": true
+                        },
+                        {
+                            "name": "Commit",
+                            "value": "[\`${COMMIT_SHA:0:7}\`]($COMMIT_URL)",
+                            "inline": true
+                        },
+                        {
+                            "name": "Author",
+                            "value": "$COMMIT_AUTHOR",
+                            "inline": true
+                        },
+                        {
+                            "name": "Commit Message",
+                            "value": "$COMMIT_MESSAGE",
+                            "inline": false
+                        }$([ "$STATUS" = "failure" ] && [ -n "$ERROR_DETAILS" ] && echo ",
+                        {
+                            \"name\": \"Error Details\",
+                            \"value\": \"\`\`\`$ERROR_DETAILS\`\`\`\",
+                            \"inline\": false
+                        }")$([ -n "$WORKFLOW_URL" ] && echo ",
+                        {
+                            \"name\": \"Workflow\",
+                            \"value\": \"[View Workflow Run]($WORKFLOW_URL)\",
+                            \"inline\": false
+                        }")
+                    ]
+                }
+            ]
+        }
+        EOF
+        )
+
+        # Send to Discord
+        response=$(curl -s -w "%{http_code}" -o /tmp/discord_response.txt \
+            -H "Content-Type: application/json" \
+            -X POST \
+            -d "$DISCORD_PAYLOAD" \
+            "$WEBHOOK_URL")
+
+        if [ "$response" -eq 204 ]; then
+            echo "Build notification sent successfully"
+        else
+            echo "Failed to send build notification. HTTP status: $response"
+            echo "Response:"
+            cat /tmp/discord_response.txt
+            exit 1
+        fi
+
+branding:
+  icon: 'message-circle'
+  color: 'blue'
