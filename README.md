@@ -2,16 +2,16 @@
 
 A GitHub Action that sends beautiful build status notifications to Discord webhooks with rich embeds.
 
-## 🚀 Features
+## Features
 
-- 🎨 **Rich Discord Embeds** - Color-coded notifications with status indicators
-- 📊 **Build Status Tracking** - Support for started, success, and failure states
-- 🔗 **Smart Linking** - Direct links to commits and workflow runs
-- ⚠️ **Error Details** - Includes error information for failed builds
-- 🛡️ **Graceful Degradation** - Skips notifications when webhook URL is not provided
-- 📦 **Zero Dependencies** - Pure shell script, no external dependencies
+- **Rich Discord Embeds** - Color-coded notifications with status indicators
+- **Build Status Tracking** - Support for started, success, and failure states
+- **Smart Linking** - Direct links to commits and workflow runs
+- **Error Details** - Includes error information for failed builds
+- **Graceful Degradation** - Skips notifications when webhook URL is not provided
+- **Zero Dependencies** - Pure shell script, no external dependencies
 
-## 📋 Usage
+## Usage
 
 ### Basic Usage
 
@@ -83,7 +83,7 @@ jobs:
           error-details: ${{ env.ERROR_DETAILS || 'Deployment failed' }}
 ```
 
-## 📥 Inputs
+## Inputs
 
 | Input | Description | Required | Default |
 |-------|-------------|----------|---------|
@@ -93,14 +93,14 @@ jobs:
 | `commit-sha` | Git commit SHA | No | `${{ github.sha }}` |
 | `error-details` | Error details for failed builds | No | `''` |
 
-## 🎨 Discord Embed Colors
+## Discord Embed Colors
 
-- 🚀 **Started**: Yellow (`#FFFF00`)
-- ✅ **Success**: Green (`#2ECC40`)
-- ❌ **Failure**: Red (`#E74C3C`)
-- ℹ️ **Other**: Gray (`#95A5A6`)
+- **Started**: Yellow (`#FFFF00`)
+- **Success**: Green (`#2ECC40`)
+- **Failure**: Red (`#E74C3C`)
+- **Other**: Gray (`#95A5A6`)
 
-## 🔧 Setup
+## Setup
 
 1. **Create Discord Webhook**:
    - Go to your Discord server settings
@@ -114,57 +114,12 @@ jobs:
 
 3. **Use the Action** in your workflows as shown above
 
-## 🏗️ Making it Public
 
-To use this action in other repositories, you'll need to:
-
-### Option 1: Create Public Repository (Recommended)
-
-```bash
-# 1. Create new public repository
-git clone https://github.com/opper-ai/discord-build-notifications.git
-cd discord-build-notifications
-
-# 2. Copy action files to root
-cp action.yml README.md ./
-mkdir -p .github/workflows
-
-# 3. Create release
-git add .
-git commit -m "Initial release v1.0.0"
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin main --tags
-```
-
-### Option 2: Publish to GitHub Marketplace
-
-1. Create the public repository as above
-2. The `branding` section in `action.yml` makes it marketplace-ready
-3. Create a release on GitHub - it will automatically appear in the marketplace
-
-### Versioning Strategy
-
-Use semantic versioning with major version tags:
-
-```bash
-# Create specific version
-git tag v1.0.0
-git push origin v1.0.0
-
-# Create/update major version tag (for easier consumption)
-git tag -f v1
-git push origin v1 --force
-```
-
-This allows users to reference either:
-- `opper-ai/discord-build-notifications@v1` (latest v1.x.x)
-- `opper-ai/discord-build-notifications@v1.0.0` (specific version)
-
-## 📄 License
+## License
 
 MIT License - feel free to use in any project!
 
-## 🤝 Contributing
+## Contributing
 
 1. Fork the repository
 2. Create a feature branch
@@ -174,4 +129,4 @@ MIT License - feel free to use in any project!
 
 ---
 
-**Made with ❤️ by [Opper](https://opper.ai)**
+**Made by [Opper](https://opper.ai)**
