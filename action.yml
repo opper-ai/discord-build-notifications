@@ -56,22 +56,22 @@ runs:
             "success")
                 COLOR="3066993"  # Green
                 EMOJI="✅"
-                TITLE="Build Successful"
+                TITLE="Deploy Successful"
                 ;;
             "failure")
                 COLOR="15158332"  # Red
                 EMOJI="❌"
-                TITLE="Build Failed"
+                TITLE="Deploy Failed"
                 ;;
             "started")
                 COLOR="16776960"  # Yellow
                 EMOJI="🚀"
-                TITLE="Build Started"
+                TITLE="Deploy Started"
                 ;;
             *)
                 COLOR="10181046"  # Gray
                 EMOJI="ℹ️"
-                TITLE="Build Update"
+                TITLE="Deploy Update"
                 ;;
         esac
 
@@ -121,20 +121,55 @@ runs:
         EOF
         )
 
-        # Send to Discord
-        response=$(curl -s -w "%{http_code}" -o /tmp/discord_response.txt \
-            -H "Content-Type: application/json" \
-            -X POST \
-            -d "$DISCORD_PAYLOAD" \
-            "$WEBHOOK_URL")
+        # Message ID storage file
+        MESSAGE_ID_FILE="$GITHUB_WORKSPACE/.discord-message-id-$SERVICE"
 
-        if [ "$response" -eq 204 ]; then
+        # Check if we're updating an existing message
+        if [ "$STATUS" != "started" ] && [ -f "$MESSAGE_ID_FILE" ]; then
+            # Read the stored message ID
+            MESSAGE_ID=$(cat "$MESSAGE_ID_FILE")
+
+            # Extract webhook ID and token from URL
+            # Discord webhook URLs are in format: https://discord.com/api/webhooks/{id}/{token}
+            WEBHOOK_ID=$(echo "$WEBHOOK_URL" | sed -E 's|.*/webhooks/([0-9]+)/.*|\1|')
+            WEBHOOK_TOKEN=$(echo "$WEBHOOK_URL" | sed -E 's|.*/webhooks/[0-9]+/(.*)|\1|')
+
+            # Update existing message with PATCH
+            echo "Updating existing Discord message (ID: $MESSAGE_ID)"
+            response=$(curl -s -w "%{http_code}" -o /tmp/discord_response.txt \
+                -H "Content-Type: application/json" \
+                -X PATCH \
+                -d "$DISCORD_PAYLOAD" \
+                "https://discord.com/api/webhooks/$WEBHOOK_ID/$WEBHOOK_TOKEN/messages/$MESSAGE_ID")
+
+            # Clean up message ID file after update
+            rm -f "$MESSAGE_ID_FILE"
+        else
+            # Send new message with ?wait=true to get message ID
+            echo "Sending new Discord message"
+            response=$(curl -s -w "%{http_code}" -o /tmp/discord_response.txt \
+                -H "Content-Type: application/json" \
+                -X POST \
+                -d "$DISCORD_PAYLOAD" \
+                "$WEBHOOK_URL?wait=true")
+
+            # If this is a "started" message, store the message ID for later updates
+            if [ "$STATUS" = "started" ] && { [ "$response" -eq 200 ] || [ "$response" -eq 204 ]; }; then
+                MESSAGE_ID=$(cat /tmp/discord_response.txt | grep -o '"id":"[0-9]*"' | head -1 | sed 's/"id":"\([0-9]*\)"/\1/')
+                if [ -n "$MESSAGE_ID" ]; then
+                    echo "$MESSAGE_ID" > "$MESSAGE_ID_FILE"
+                    echo "Stored message ID: $MESSAGE_ID"
+                fi
+            fi
+        fi
+
+        if [ "$response" -eq 200 ] || [ "$response" -eq 204 ]; then
             echo "Build notification sent successfully"
         else
-            echo "Failed to send build notification. HTTP status: $response"
+            echo "Warning: Failed to send build notification. HTTP status: $response"
             echo "Response:"
-            cat /tmp/discord_response.txt
-            exit 1
+            cat /tmp/discord_response.txt || echo "No response body"
+            echo "Continuing without failing the build..."
         fi
 
 branding:
